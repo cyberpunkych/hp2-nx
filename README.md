@@ -12,13 +12,13 @@ A GitHub release for this port should contain only:
 
 | File | Purpose |
 | --- | --- |
-| `Flipendo-HP2-Switch2.nro` | Playable homebrew binary. SHA-256 `cd90dfea4ce19948b285dd3d6639d98dd2fb23ec8c927d2671785b50dc6902b5` (26455343 bytes). Romfs inside the NRO holds original SurrealEngine UI resources (`SurrealEngine.pk3` and Noto fonts) and the copyright splash, not game data. |
+| `Flipendo-HP2-Switch2.nro` | Playable homebrew binary. SHA-256 `b30b24ec7a6efed00839cdc8a7f58d32e1c189c110fc7bb97292f5a70a354d6a` (26435408 bytes). Romfs inside the NRO holds original SurrealEngine UI resources (`SurrealEngine.pk3` and Noto fonts) and the copyright splash, not game data. |
 | `SHA256SUMS` | Checksum of that NRO. |
 | `README.md` | These instructions. |
 
 Do not attach maps, packages, music, textures, movies, `Game.exe`, `HP2.exe`, or a dumped game folder.
 
-On launch this NRO shows an English copyright splash that names cyberpunkych and https://github.com/cyberpunkych/hp2-nx2. The splash stays until A is pressed and shows the prompt `Press A to continue`. That A leaves the splash and opens the HP2 front end: New Game, Load Game, Options, and Quit, with save slots. The homebrew icon is an original drawing of glasses, a lightning mark, a red stone, and an open book. Neither image uses purchased game art.
+On launch this NRO shows an English copyright splash that names cyberpunkych and https://github.com/cyberpunkych/hp2-nx2. The splash stays until A is pressed and shows the prompt `Press A to continue`. That A leaves the splash and opens the HP2 front end: New Game, Load Game, Options, and Quit, with save slots. The homebrew icon is an original green drawing of a closed diary, a gold "2", and the title `Chamber of Secrets`. Neither image uses purchased game art.
 
 The copyright splash source is `tools/switch2/release-art/copyright-splash.bmp`. The NRO icon source is `tools/switch2/release-art/nro-icon.jpg`. The splash is drawn from `src/surreal-patches/0004-switch2-platform.patch` (`SwitchBitmapPresenter` in `SurrealWidgets/src/window/switch/switch_bitmap_present.cpp`). The icon is embedded by `tools/switch2/docker-package-nro-inner.sh`.
 
@@ -99,7 +99,7 @@ HP2 saves are written under the game folder's `Save/` directory, for example `sd
 
 ```sh
 sha256sum Flipendo-HP2-Switch2.nro
-# cd90dfea4ce19948b285dd3d6639d98dd2fb23ec8c927d2671785b50dc6902b5
+# b30b24ec7a6efed00839cdc8a7f58d32e1c189c110fc7bb97292f5a70a354d6a
 ```
 
 Controls used on this port:
