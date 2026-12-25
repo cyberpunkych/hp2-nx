@@ -1808,15 +1808,16 @@ diff --git a/SurrealEngine/UI/ErrorWindow/ErrorWindow.cpp b/SurrealEngine/UI/Err
 index 218f7552..68fcd29f 100644
 --- a/SurrealEngine/UI/ErrorWindow/ErrorWindow.cpp
 +++ b/SurrealEngine/UI/ErrorWindow/ErrorWindow.cpp
-@@ -10,6 +10,7 @@
+@@ -10,6 +10,8 @@
  #include <surrealwidgets/widgets/scrollbar/scrollbar.h>
  #include <surrealwidgets/systemdialogs/save_file_dialog.h>
  #include <miniz.h>
 +#include <fstream>
++#include <surrealwidgets/switch_startup_log.h>
  
  bool ErrorWindow::CheckCrashReporter()
  {
-@@ -20,6 +21,11 @@ bool ErrorWindow::CheckCrashReporter()
+@@ -20,6 +22,11 @@ bool ErrorWindow::CheckCrashReporter()
  		try
  		{
  			CrashDumpInfo dumpInfo = CrashReporter::GetCrashDumpInfo(dumpFilename);
@@ -1828,6 +1829,17 @@ index 218f7552..68fcd29f 100644
  			std::list<LogMessageLine> log = Logger::Get()->LoadLog(logFilename);
  
  			LogMessageLine line;
+@@ -50,6 +57,10 @@ bool ErrorWindow::CheckCrashReporter()
+ 	else
+ 	{
+ 		const auto reportsDirectory = fs::path(Directory::localAppData()) / "SurrealEngine/CrashReports";
++#if defined(FLIPENDO_SWITCH2)
++		if (!SwitchStartupLoggingEnabled())
++			return false;
++#endif
+ 		Directory::create(reportsDirectory.string());
+ 		CrashReporter::Init(reportsDirectory.string(), [](const std::string& logFilename) { Logger::Get()->SaveLog(logFilename); });
+ 		return false;
 
 diff --git a/SurrealEngine/Utils/File.cpp b/SurrealEngine/Utils/File.cpp
 index 3a709765..285a02b4 100644

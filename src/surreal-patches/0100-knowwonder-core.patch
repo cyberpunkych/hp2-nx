@@ -191,7 +191,18 @@ index 6908d4d7..06d81a32 100644
  #include <set>
  
  Engine* engine = nullptr;
-@@ -117,6 +122,7 @@ Engine::~Engine()
+@@ -110,13 +115,17 @@ Engine::~Engine()
+ 	if (audiodev)
+ 		audiodev->ShutdownDevice();
+ 
+-	Logger::Get()->SaveLogAsPlaintext((Directory::localAppData() / "SurrealEngine/SE-Log-LastRun.txt").string());
++#if defined(FLIPENDO_SWITCH2)
++	if (SwitchStartupLoggingEnabled())
++#endif
++		Logger::Get()->SaveLogAsPlaintext((Directory::localAppData() / "SurrealEngine/SE-Log-LastRun.txt").string());
+ 
+ 	engine = nullptr;
+ }
  
  void Engine::Run()
  {

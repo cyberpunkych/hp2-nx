@@ -12,7 +12,7 @@ A GitHub release for this port should contain only:
 
 | File | Purpose |
 | --- | --- |
-| `Flipendo-HP2-Switch2.nro` | Playable homebrew binary. SHA-256 `b30b24ec7a6efed00839cdc8a7f58d32e1c189c110fc7bb97292f5a70a354d6a` (26435408 bytes). Romfs inside the NRO holds original SurrealEngine UI resources (`SurrealEngine.pk3` and Noto fonts) and the copyright splash, not game data. |
+| `Flipendo-HP2-Switch2.nro` | Playable homebrew binary. SHA-256 `30b461f05fca1523de6eb5d673ca2b7043b855577bb6376f04c4ba7112df7f68` (26435408 bytes). Romfs inside the NRO holds original SurrealEngine UI resources (`SurrealEngine.pk3` and Noto fonts) and the copyright splash, not game data. |
 | `SHA256SUMS` | Checksum of that NRO. |
 | `README.md` | These instructions. |
 
@@ -76,13 +76,16 @@ A working example is in [`tools/switch2/Settings.json.example`](tools/switch2/Se
     "UseDebugLayer": false,
     "UseVSync": true
   },
-  "ShowFpsCounter": false
+  "ShowFpsCounter": false,
+  "EnableLogging": false
 }
 ```
 
 The Switch Folders tab cannot add a path. Leave `SearchList` empty, or omit `Settings.json`, and the NRO uses the HP2 folder above. A non-empty `SearchList` is used as written.
 
-If `Settings.json` is missing, the NRO creates it with `"ShowFpsCounter": false` and the default `SearchList`. The FPS counter and FPS graph stay hidden unless that field is `true`. A missing field is treated as `false`. A UTF-8 BOM on `Settings.json` is accepted, and `"ShowFpsCounter": true` is kept across launches. If an existing `Settings.json` fails to load, the NRO does not rewrite that file.
+If `Settings.json` is missing, the NRO creates it with `"ShowFpsCounter": false`, `"EnableLogging": false`, and the default `SearchList`. The FPS counter and FPS graph stay hidden unless that field is `true`. A missing field is treated as `false`. A UTF-8 BOM on `Settings.json` is accepted, and `"ShowFpsCounter": true` is kept across launches. If an existing `Settings.json` fails to load, the NRO does not rewrite that file.
+
+Log files stay off unless `Settings.json` has `"EnableLogging": true`. A missing `EnableLogging` field is treated as `false`. With the default, the NRO writes no `startup.log`, `SE-Log-LastRun.txt`, or crash log under `sdmc:/switch/flipendo2/`. Settings and saves are unchanged.
 
 Any `System/Game.exe` or `System/HP2.exe` is accepted. The Switch 2 build does not reject a Harry Potter install because the executable has a different checksum.
 
@@ -99,7 +102,7 @@ HP2 saves are written under the game folder's `Save/` directory, for example `sd
 
 ```sh
 sha256sum Flipendo-HP2-Switch2.nro
-# b30b24ec7a6efed00839cdc8a7f58d32e1c189c110fc7bb97292f5a70a354d6a
+# 30b461f05fca1523de6eb5d673ca2b7043b855577bb6376f04c4ba7112df7f68
 ```
 
 Controls used on this port:
@@ -114,6 +117,8 @@ Controls used on this port:
 | Touch screen | Move the cursor and hold click |
 
 The FPS counter and FPS graph stay hidden by default. Set `"ShowFpsCounter": true` in `Settings.json` to show both. That value stays true after the next launch.
+
+Logging is off by default. Set `"EnableLogging": true` in `Settings.json` to write `startup.log` and `SE-Log-LastRun.txt`. Leave the field out, or set it to `false`, and the NRO writes no log files to the SD card.
 
 ## Build
 

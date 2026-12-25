@@ -1,7 +1,7 @@
 flipendo: Nintendo Switch 2 CMake and widgets: skip X11, XInput, fontconfig, gio and ALSA; load UI fonts from files; Vulkan VI/NWindow backend
 
 diff --git a/SurrealEngine/UI/WidgetResourceData.cpp b/SurrealEngine/UI/WidgetResourceData.cpp
-index abb6260d..8a55b7d7 100644
+index abb6260d8054807793bcf59f5a027ca644cf5194..403338c79dcb23d04a02180b044ed7f148c0cf96 100644
 --- a/SurrealEngine/UI/WidgetResourceData.cpp
 +++ b/SurrealEngine/UI/WidgetResourceData.cpp
 @@ -8,6 +8,7 @@
@@ -99,9 +99,8 @@ index abb6260d..8a55b7d7 100644
  		return buffer;
  	}
  
-
 diff --git a/SurrealGPU/include/surrealgpu/vulkan.h b/SurrealGPU/include/surrealgpu/vulkan.h
-index 03a15f90..6f62f5b8 100644
+index 03a15f9074b7dfdc789069932f4903db09242ac0..6f62f5b82eb23015bc5bed730b37d7d70f64c522 100644
 --- a/SurrealGPU/include/surrealgpu/vulkan.h
 +++ b/SurrealGPU/include/surrealgpu/vulkan.h
 @@ -18,6 +18,8 @@
@@ -113,9 +112,8 @@ index 03a15f90..6f62f5b8 100644
  #else
  	#define VK_USE_PLATFORM_XLIB_KHR
  	#define VK_USE_PLATFORM_WAYLAND_KHR
-
 diff --git a/SurrealWidgets/CMakeLists.txt b/SurrealWidgets/CMakeLists.txt
-index 03ecfe9f..d6f0e411 100644
+index 03ecfe9f7b425b6f6aaae1c20c5097865ba19290..d6f0e4116fadc87284281f14d676663331b2a1fd 100644
 --- a/SurrealWidgets/CMakeLists.txt
 +++ b/SurrealWidgets/CMakeLists.txt
 @@ -1,10 +1,17 @@
@@ -177,18 +175,18 @@ index 03ecfe9f..d6f0e411 100644
  else()
  	set(SURREALWIDGETS_SOURCES ${SURREALWIDGETS_SOURCES} ${SURREALWIDGETS_UNIX_SOURCES})
  	set(SURREALWIDGETS_SOURCES ${SURREALWIDGETS_SOURCES} ${SURREALWIDGETS_X11_SOURCES})
-
 diff --git a/SurrealWidgets/include/surrealwidgets/switch_startup_log.h b/SurrealWidgets/include/surrealwidgets/switch_startup_log.h
 new file mode 100644
-index 00000000..b569bc0e
+index 0000000000000000000000000000000000000000..7e790c43d27799d21e940137de574d599e302fff
 --- /dev/null
 +++ b/SurrealWidgets/include/surrealwidgets/switch_startup_log.h
-@@ -0,0 +1,51 @@
+@@ -0,0 +1,53 @@
 +#pragma once
 +
 +#if defined(FLIPENDO_SWITCH2)
 +
 +void SwitchStartupOpen();
++bool SwitchStartupLoggingEnabled();
 +void SwitchStartupLog(const char* fmt, ...);
 +void SwitchStartupBegin(const char* stage);
 +void SwitchStartupOk(const char* stage);
@@ -213,6 +211,7 @@ index 00000000..b569bc0e
 +#else
 +
 +inline void SwitchStartupOpen() {}
++inline bool SwitchStartupLoggingEnabled() { return true; }
 +inline void SwitchStartupLog(const char*, ...) {}
 +inline void SwitchStartupBegin(const char*) {}
 +inline void SwitchStartupOk(const char*) {}
@@ -235,9 +234,8 @@ index 00000000..b569bc0e
 +inline bool SwitchPadSpellLearning() { return false; }
 +
 +#endif
-
 diff --git a/SurrealWidgets/include/surrealwidgets/window/window.h b/SurrealWidgets/include/surrealwidgets/window/window.h
-index 074f5025..611105c4 100644
+index 074f502514bc30010019252c435fb40b8d51d116..611105c4d6fecfde0f7aa91ab4fb56e5c4f66add 100644
 --- a/SurrealWidgets/include/surrealwidgets/window/window.h
 +++ b/SurrealWidgets/include/surrealwidgets/window/window.h
 @@ -395,6 +395,7 @@ public:
@@ -248,10 +246,9 @@ index 074f5025..611105c4 100644
  
  	static std::unique_ptr<DisplayBackend> TryCreateBackend();
  
-
 diff --git a/SurrealWidgets/src/core/resourcedata_switch.cpp b/SurrealWidgets/src/core/resourcedata_switch.cpp
 new file mode 100644
-index 00000000..00000000
+index 0000000000000000000000000000000000000000..1c17be4ec90cd8dbdf034d3a2ae6e06a8316ced6
 --- /dev/null
 +++ b/SurrealWidgets/src/core/resourcedata_switch.cpp
 @@ -0,0 +1,123 @@
@@ -380,7 +377,7 @@ index 00000000..00000000
 +}
 diff --git a/SurrealWidgets/src/window/switch/switch_bitmap_present.cpp b/SurrealWidgets/src/window/switch/switch_bitmap_present.cpp
 new file mode 100644
-index 00000000..00000000
+index 0000000000000000000000000000000000000000..8abe4dcde3f11ca0bffc2758f7ae59517d62cdbe
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_bitmap_present.cpp
 @@ -0,0 +1,722 @@
@@ -1108,7 +1105,7 @@ index 00000000..00000000
 +}
 diff --git a/SurrealWidgets/src/window/switch/switch_bitmap_present.h b/SurrealWidgets/src/window/switch/switch_bitmap_present.h
 new file mode 100644
-index 00000000..00000000
+index 0000000000000000000000000000000000000000..212ffe7f74ce1c819b5019c5d206bce5280a9111
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_bitmap_present.h
 @@ -0,0 +1,61 @@
@@ -1175,7 +1172,7 @@ index 00000000..00000000
 +};
 diff --git a/SurrealWidgets/src/window/switch/switch_display_backend.cpp b/SurrealWidgets/src/window/switch/switch_display_backend.cpp
 new file mode 100644
-index 00000000..b2d9e2fd
+index 0000000000000000000000000000000000000000..b2d9e2fd3f0aa3b64c7c97d68b51eea27960aee9
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_display_backend.cpp
 @@ -0,0 +1,51 @@
@@ -1230,10 +1227,9 @@ index 00000000..b2d9e2fd
 +{
 +	return SwitchDisplayWindow::QueryScreenSize();
 +}
-
 diff --git a/SurrealWidgets/src/window/switch/switch_display_backend.h b/SurrealWidgets/src/window/switch/switch_display_backend.h
 new file mode 100644
-index 00000000..58ccf690
+index 0000000000000000000000000000000000000000..58ccf690d4c94840f0e386ce129b0d324ffcf42c
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_display_backend.h
 @@ -0,0 +1,19 @@
@@ -1256,10 +1252,9 @@ index 00000000..58ccf690
 +
 +	Size GetScreenSize() override;
 +};
-
 diff --git a/SurrealWidgets/src/window/switch/switch_display_window.cpp b/SurrealWidgets/src/window/switch/switch_display_window.cpp
 new file mode 100644
-index 00000000..00000000
+index 0000000000000000000000000000000000000000..41a7c0136a973904bae6502b79262dc2cadafb43
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_display_window.cpp
 @@ -0,0 +1,626 @@
@@ -1891,7 +1886,7 @@ index 00000000..00000000
 +}
 diff --git a/SurrealWidgets/src/window/switch/switch_display_window.h b/SurrealWidgets/src/window/switch/switch_display_window.h
 new file mode 100644
-index 00000000..00000000
+index 0000000000000000000000000000000000000000..be768310e66e2f65896147dfec44f78c22bb191c
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_display_window.h
 @@ -0,0 +1,103 @@
@@ -2000,10 +1995,10 @@ index 00000000..00000000
 +};
 diff --git a/SurrealWidgets/src/window/switch/switch_startup_log.cpp b/SurrealWidgets/src/window/switch/switch_startup_log.cpp
 new file mode 100644
-index 00000000..78b432d7
+index 0000000000000000000000000000000000000000..924e6941a0598b3e681044076f8ba2f4edadc2f2
 --- /dev/null
 +++ b/SurrealWidgets/src/window/switch/switch_startup_log.cpp
-@@ -0,0 +1,287 @@
+@@ -0,0 +1,342 @@
 +#include "surrealwidgets/switch_startup_log.h"
 +
 +#include <switch.h>
@@ -2023,9 +2018,11 @@ index 00000000..78b432d7
 +
 +static const char* const kLogDir = "sdmc:/switch/flipendo2";
 +static const char* const kLogPath = "sdmc:/switch/flipendo2/startup.log";
++static const char* const kSettingsPath = "sdmc:/switch/flipendo2/SurrealEngine/Settings.json";
 +
 +static FILE* g_log = nullptr;
 +static int g_logFd = -1;
++static std::atomic<int> g_loggingEnabled{-1};
 +static std::mutex g_mutex;
 +static std::atomic<bool> g_watchdogRun{false};
 +static std::thread g_watchdog;
@@ -2041,8 +2038,61 @@ index 00000000..78b432d7
 +	mkdir(kLogDir, 0777);
 +}
 +
++static bool SettingsExplicitlyEnableLogging()
++{
++	FILE* file = fopen(kSettingsPath, "rb");
++	if (!file)
++		return false;
++	std::string text;
++	char buffer[512];
++	while (size_t got = fread(buffer, 1, sizeof(buffer), file))
++		text.append(buffer, got);
++	fclose(file);
++	size_t offset = 0;
++	if (text.size() >= 3 &&
++		static_cast<unsigned char>(text[0]) == 0xEF &&
++		static_cast<unsigned char>(text[1]) == 0xBB &&
++		static_cast<unsigned char>(text[2]) == 0xBF)
++	{
++		offset = 3;
++	}
++	const char* key = "\"EnableLogging\"";
++	size_t pos = text.find(key, offset);
++	if (pos == std::string::npos)
++		return false;
++	pos += std::strlen(key);
++	while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t' || text[pos] == '\r' || text[pos] == '\n'))
++		++pos;
++	if (pos >= text.size() || text[pos] != ':')
++		return false;
++	++pos;
++	while (pos < text.size() && (text[pos] == ' ' || text[pos] == '\t' || text[pos] == '\r' || text[pos] == '\n'))
++		++pos;
++	if (text.compare(pos, 4, "true") != 0)
++		return false;
++	if (pos + 4 < text.size())
++	{
++		char next = text[pos + 4];
++		if ((next >= 'A' && next <= 'Z') || (next >= 'a' && next <= 'z') || (next >= '0' && next <= '9') || next == '_')
++			return false;
++	}
++	return true;
++}
++
++bool SwitchStartupLoggingEnabled()
++{
++	int cached = g_loggingEnabled.load();
++	if (cached >= 0)
++		return cached == 1;
++	bool enabled = SettingsExplicitlyEnableLogging();
++	g_loggingEnabled.store(enabled ? 1 : 0);
++	return enabled;
++}
++
 +void SwitchStartupOpen()
 +{
++	if (!SwitchStartupLoggingEnabled())
++		return;
 +	std::lock_guard<std::mutex> lock(g_mutex);
 +	if (g_log)
 +		return;
@@ -2291,9 +2341,8 @@ index 00000000..78b432d7
 +{
 +	return g_spellLearning.load();
 +}
-
 diff --git a/SurrealWidgets/src/window/window.cpp b/SurrealWidgets/src/window/window.cpp
-index f3ebe616..6711fadc 100644
+index f3ebe61676ae50c692395ed1a4a42819b4d77204..6711fadcce8cd2d41a4741713b96ae1f7f5cc582 100644
 --- a/SurrealWidgets/src/window/window.cpp
 +++ b/SurrealWidgets/src/window/window.cpp
 @@ -116,6 +116,7 @@ std::unique_ptr<DisplayBackend> DisplayBackend::TryCreateBackend()
