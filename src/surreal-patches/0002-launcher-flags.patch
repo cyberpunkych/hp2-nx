@@ -192,7 +192,7 @@ index eb422f5d9bbe8057c11da880d645e77b3e3d28d4..bc3def2b53d3f7c9ae6c6f7bff408ffc
  
  		std::string rendevtype = settings["RenderDevice"]["Type"].to_string();
  		if (rendevtype == "Vulkan")
-@@ -66,10 +88,37 @@ LauncherSettings::LauncherSettings()
+@@ -66,10 +88,34 @@ LauncherSettings::LauncherSettings()
  			Games.SearchList.push_back(jsonItem.to_string());
  		}
  		Games.LastSelected = settings["Games"]["LastSelected"].to_int();
@@ -200,9 +200,6 @@ index eb422f5d9bbe8057c11da880d645e77b3e3d28d4..bc3def2b53d3f7c9ae6c6f7bff408ffc
 +		const JsonValue& showFps = settings.prop("ShowFpsCounter");
 +		if (showFps.is_boolean())
 +			ShowFpsCounter = showFps.to_boolean();
-+		const JsonValue& enableLogging = settings.prop("EnableLogging");
-+		if (enableLogging.is_boolean())
-+			EnableLogging = enableLogging.to_boolean();
 +		loadedSettings = true;
  	}
  	catch (...)
@@ -230,12 +227,11 @@ index eb422f5d9bbe8057c11da880d645e77b3e3d28d4..bc3def2b53d3f7c9ae6c6f7bff408ffc
  }
  
  void LauncherSettings::Save()
-@@ -123,8 +172,11 @@ void LauncherSettings::Save()
+@@ -123,8 +169,10 @@ void LauncherSettings::Save()
  	JsonValue settings = JsonValue::object();
  	settings["RenderDevice"] = std::move(rendev);
  	settings["Games"] = std::move(games);
 +	settings["ShowFpsCounter"] = JsonValue::boolean(ShowFpsCounter);
-+	settings["EnableLogging"] = JsonValue::boolean(EnableLogging);
  
  	const std::string filename = GetSettingsFilename();
  	Directory::create(fs::path(filename).parent_path().string());
@@ -246,12 +242,11 @@ diff --git a/SurrealEngine/LauncherSettings.h b/SurrealEngine/LauncherSettings.h
 index db77750f258ab5dc760509a04487b3dcc36d3f57..2c479d701fb8144e807bfaf58a30ef828c3754ce 100644
 --- a/SurrealEngine/LauncherSettings.h
 +++ b/SurrealEngine/LauncherSettings.h
-@@ -55,6 +55,9 @@ public:
+@@ -55,6 +55,8 @@ public:
  		int LastSelected = -1;
  	} Games;
  
 +	bool ShowFpsCounter = false;
-+	bool EnableLogging = false;
 +
  private:
  	LauncherSettings();

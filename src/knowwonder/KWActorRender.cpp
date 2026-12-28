@@ -45,6 +45,7 @@ namespace KW
 		UActor* viewTarget = player->ViewTarget();
 		vec3 eye = frame->ViewLocation.xyz();
 
+		const NameString switch1UpdateName("Update");
 		auto& actors = engine->Level->Actors;
 		for (size_t i = 0; i < actors.size(); i++)
 		{
@@ -83,7 +84,7 @@ namespace KW
 			if (!frame->Clipper.IsAABBVisible(bounds))
 				continue;
 
-			CallEvent(shadow, NameString("Update"), { ExpressionValue::ObjectValue(nullptr) });
+			CallEvent(shadow, switch1UpdateName, { ExpressionValue::ObjectValue(nullptr) });
 		}
 	}
 }

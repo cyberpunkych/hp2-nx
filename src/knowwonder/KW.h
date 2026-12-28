@@ -57,6 +57,12 @@ namespace KW
 	// files are left alone, so saves don't depend on it (src/knowwonder/KWNatives.cpp).
 	UFunction* WrapScriptFunction(UClass* cls, const char* state, const char* function, void (*handler)(UObject* self, ExpressionValue* args));
 
+	// Switch 1 held-aim timing (src/knowwonder/KWAimHold.cpp). NoteVisible is one VisibleActors scan.
+	void HeldAimNoteVisible(float ms, int checks);
+	void HeldAimPresent(bool aiming, float frameMs);
+	float HeldAimVisibleMs();
+	bool HeldAimActive();
+
 	// PackageManager::RegisterFunctions, after upstream registered its natives.
 	void RegisterNatives();
 

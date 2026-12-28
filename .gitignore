@@ -19,7 +19,9 @@
 /build-switch2-feas/
 /build-linux-platform/
 /build-switch2/
+/build-switch/
 /build-switch2-diag/
+/third_party/turbo-switch-vulkan/lib/
 /build-switch2-play/
 /build-linux-ref.console.log
 /build-switch2-feas.console.log

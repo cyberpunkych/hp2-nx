@@ -40,6 +40,10 @@ namespace KW
 		bool Transformed = false;
 		mat4 LocalToWorld;
 		mat4 WorldToLocal;
+#if defined(FLIPENDO_SWITCH1)
+		mat4 Switch1WorldPlane;
+		bool Switch1HasWorldPlane = false;
+#endif
 
 		static ModelFrame Level(UModel* model);
 		static ModelFrame Brush(UActor* owner);

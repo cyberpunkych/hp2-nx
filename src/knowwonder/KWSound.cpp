@@ -113,6 +113,17 @@ namespace KW
 		if (!sound)
 			return;
 		int id = SoundId(actor, slot) + (noOverride ? 1 : 0);
+		// Target.SetTargetUnlock calls StopEffect every aiming tick while the reticle is unlocked.
+		// StopEffect PlaySounds spell_off_target3 on SLOT_Misc. Restarting that slot every frame
+		// reruns CheckHearSound and the OpenAL play path for the whole hold. Leave the first play.
+		if (IsHP1() && sound->Name == "spell_off_target3" && engine->audiodev)
+		{
+			for (PlayingSound& playing : engine->audiodev->GetPlayingSounds())
+			{
+				if (playing.Id != 0 && USurrealAudioDevice::IsSameSoundId(playing.Id, id) && playing.Sound == sound)
+					return;
+			}
+		}
 		float playRadius = radius != 0.0f ? radius : 1600.0f;
 		vec3 parameters(volume * 100.0f, radius, pitch * 100.0f);
 		for (UPawn* pawn = actor->Level()->PawnList(); pawn; pawn = pawn->nextPawn())

@@ -1,4 +1,7 @@
 #include "Precomp.h"
+#if defined(FLIPENDO_SWITCH1) && defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize ("O3")
+#endif
 #include "KWMeshLight.h"
 #include "KWActor.h"
 #include "KWCheck.h"
@@ -46,6 +49,17 @@ namespace KW
 			bool Strobe = false;
 			float Flicker[256] = {};
 			std::vector<UActor*> Lights;
+#if defined(FLIPENDO_SWITCH1)
+			struct LightSnapshot
+			{
+				UActor* Light;
+				vec3 Location;
+				float Radius;
+				float RadiusSqr;
+				bool SpecialLit;
+			};
+			std::vector<LightSnapshot> Snapshots;
+#endif
 			std::unordered_map<UActor*, ActorLightCache> Cache;
 			std::minstd_rand Random;
 		};
@@ -95,6 +109,15 @@ namespace KW
 				}
 			}
 
+#if defined(FLIPENDO_SWITCH1)
+			s.Snapshots.resize(s.Lights.size());
+			for (size_t i = 0; i < s.Lights.size(); i++)
+			{
+				UActor* light = s.Lights[i];
+				float radius = light->WorldLightRadius();
+				s.Snapshots[i] = { light, light->Location(), radius, radius * radius, (bool)light->bSpecialLit() };
+			}
+#endif
 			// Forget actors that weren't drawn for a while (destroyed ones too).
 			if ((s.Frame & 255) == 0)
 			{
@@ -339,6 +362,16 @@ namespace KW
 
 		vec3 location = lightActor->Location();
 		bool specialLit = lightActor->bSpecialLit();
+#if defined(FLIPENDO_SWITCH1)
+		for (const auto& snapshot : s.Snapshots)
+		{
+			UActor* light = snapshot.Light;
+			if (light == lightActor || snapshot.SpecialLit != specialLit)
+				continue;
+			float radius = snapshot.Radius;
+			vec3 L = snapshot.Location - location;
+			float distSqr = dot(L, L);
+#else
 		for (UActor* light : s.Lights)
 		{
 			if (light == lightActor || light->bSpecialLit() != specialLit)
@@ -346,6 +379,7 @@ namespace KW
 			float radius = light->WorldLightRadius();
 			vec3 L = light->Location() - location;
 			float distSqr = dot(L, L);
+#endif
 			if (radius * radius <= distSqr)
 				continue;
 

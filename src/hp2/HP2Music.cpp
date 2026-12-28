@@ -13,6 +13,13 @@
 #include <mutex>
 #include <vector>
 #include <cmath>
+#if defined(FLIPENDO_SWITCH1)
+#include <thread>
+#include <condition_variable>
+#include <deque>
+#include <memory>
+#include <surrealwidgets/switch_startup_log.h>
+#endif
 
 // HP2's music: no Galaxy songs in .umx packages but Ogg Vorbis files in Music/, which scripts start and stop by name
 // (PlayerPawn.ClientSetMusic, MusicTrigger, NewMusicTrigger, cutscenes, FEBook). ALAudio plays each song as a sound
@@ -103,11 +110,155 @@ namespace HP2
 	// Actor.PlayMusic(string Song, float FadeInTime): "..\Music\<Song>", with ".ogg" added when the name has another
 	// extension or none. An empty song or "None" plays nothing. Returns the handle, 0 when nothing plays. ALAudio's handle
 	// is the sound source's index + 1 (reused by later sounds); here every song gets a new one.
+#if defined(FLIPENDO_SWITCH1)
+	// Read and open music on a worker so starting a cutscene or entering a new area
+	// does not stop the game thread. The returned handle can be stopped immediately.
+	struct DeferredMusicState
+	{
+		std::mutex mutex;
+		std::unique_ptr<AudioSource> source;
+	};
+
+	class DeferredMusicSource : public AudioSource
+	{
+	public:
+		explicit DeferredMusicSource(std::shared_ptr<DeferredMusicState> s) : state(std::move(s)) {}
+		int GetFrequency() override { return MixFrequency; }
+		int GetChannels() override { return MixChannels; }
+		int GetSamples() override { return -1; }
+		void SeekToSample(uint64_t position) override
+		{
+			std::lock_guard<std::mutex> lock(state->mutex);
+			if (state->source)
+				state->source->SeekToSample(position);
+		}
+		size_t ReadSamples(float* output, size_t samples) override
+		{
+			std::unique_lock<std::mutex> lock(state->mutex);
+			if (!state->source)
+			{
+				std::fill(output, output + samples, 0.0f);
+				return samples;
+			}
+			return state->source->ReadSamples(output, samples);
+		}
+		std::shared_ptr<DeferredMusicState> state;
+	};
+
+	static void LoadMusicAsync(const std::shared_ptr<DeferredMusicState>& state,
+		const std::filesystem::path& root, const std::string& song)
+	{
+		static std::mutex loadMutex;
+		std::lock_guard<std::mutex> loading(loadMutex);
+		if (state.use_count() == 1)
+			return;
+		std::unique_ptr<AudioSource> source;
+		try
+		{
+			std::filesystem::path folder = KW::FindIgnoringCase(root, "Music");
+			std::filesystem::path path = KW::FindIgnoringCase(folder, song);
+			if (path.empty() || !StrTools::equals_ignore_case(path.extension().string(), ".ogg"))
+				path = KW::FindIgnoringCase(folder, song + ".ogg");
+			if (!path.empty())
+				source = AudioSource::CreateOgg(File::read_all_bytes(path.string()), true);
+			if (source && source->GetFrequency() != MixFrequency)
+				source = AudioSource::CreateResampler(MixFrequency, std::move(source));
+			if (!source || source->GetChannels() != MixChannels)
+				source.reset();
+		}
+		catch (...)
+		{
+			source.reset();
+		}
+		if (!source)
+			SwitchStartupLog("PlayMusic: can't play %s", song.c_str());
+		std::lock_guard<std::mutex> lock(state->mutex);
+		state->source = std::move(source);
+	}
+#endif
+
 	static void NPlayMusic(UObject* Self, const std::string& Song, float FadeInTime, int& ReturnValue)
 	{
 		ReturnValue = 0;
 		if (Song.empty() || StrTools::equals_ignore_case(Song, "None"))
 			return;
+#if defined(FLIPENDO_SWITCH1)
+		{
+			auto state = std::make_shared<DeferredMusicState>();
+			std::filesystem::path root = engine->LaunchInfo.gameRootFolder;
+			bool startedWorker = false;
+			try
+			{
+				// Use one persistent worker. Detaching threads is not supported by
+				// this platform, and a failed detach terminates the process.
+				struct Job
+				{
+					std::shared_ptr<DeferredMusicState> state;
+					std::filesystem::path root;
+					std::string song;
+				};
+				struct Loader
+				{
+					std::mutex mutex;
+					std::condition_variable ready;
+					std::deque<Job> jobs;
+					std::thread thread;
+				};
+				static Loader* loader = nullptr;
+				if (!loader)
+				{
+					Loader* created = new Loader();
+					try
+					{
+						created->thread = std::thread([created]()
+						{
+							for (;;)
+							{
+								std::unique_lock<std::mutex> lock(created->mutex);
+								created->ready.wait(lock, [created]() { return !created->jobs.empty(); });
+								Job job = std::move(created->jobs.front());
+								created->jobs.pop_front();
+								lock.unlock();
+								LoadMusicAsync(job.state, job.root, job.song);
+							}
+						});
+					}
+					catch (...)
+					{
+						delete created;
+						throw;
+					}
+					loader = created;
+				}
+				{
+					std::lock_guard<std::mutex> lock(loader->mutex);
+					loader->jobs.push_back({ state, root, Song });
+				}
+				loader->ready.notify_one();
+				startedWorker = true;
+			}
+			catch (...)
+			{
+				startedWorker = false;
+			}
+			if (startedWorker)
+			{
+				Track track;
+				track.handle = ++lastHandle;
+				track.source = std::make_unique<DeferredMusicSource>(state);
+				if (FadeInTime > 0.0f)
+				{
+					track.fadeState = 1;
+					track.fadeTime = FadeInTime;
+					track.gain = track.mixedGain = 0.0f;
+				}
+				std::lock_guard<std::mutex> lock(tracksMutex);
+				tracks.push_back(std::move(track));
+				ReturnValue = lastHandle;
+				return;
+			}
+		}
+#endif
 		std::filesystem::path folder = KW::FindIgnoringCase(engine->LaunchInfo.gameRootFolder, "Music");
 		std::filesystem::path path = KW::FindIgnoringCase(folder, Song);
 		if (path.empty() || !StrTools::equals_ignore_case(path.extension().string(), ".ogg"))

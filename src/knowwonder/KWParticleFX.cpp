@@ -65,6 +65,15 @@ namespace KW
 			return std::max(PFX::Lifetime(a).Rand, 0.0f) + PFX::Lifetime(a).Base;
 		}
 
+		// Spell-lesson figures author ParticlesAlive 0 and ParticlesMax 0.
+		// SilverSparkle01 draws Quirrell's template. DrawBadPoint covers the
+		// player's TemplateSparkle01 trail. GoodDrawPoint covers the judge replay.
+		// A live cap or a ParticlesMax cap drops older trail points and cuts the figure.
+		bool IsLessonFigure(UActor* a)
+		{
+			return a->IsA("SilverSparkle01") || a->IsA("DrawBadPoint") || a->IsA("GoodDrawPoint");
+		}
+
 		// AActor::InitExecution override: steady state systems start primed (all particles already alive).
 		// IDA Engine.dll: ?InitExecution@AParticleFX@@UAEXXZ [HP1 0x103C0F30] [HP2 0x103CE530] (the same)
 		void InitExecution(UActor* a)
@@ -77,11 +86,49 @@ namespace KW
 			// 60% of the authored rate.
 			if (AllFlags(a->Flags, ObjectFlags::Transient))
 			{
+#if defined(FLIPENDO_SWITCH1)
+				if (IsLessonFigure(a))
+				{
+					// Leave the authored live count, ParticlesMax, LOD, and size.
+				}
+				else
+				{
+#endif
 				// Flip_fly stores ParticlesMax 0, so the earlier ParticlesMax cap never applied.
 				// It emits 100/s for a 1 s lifetime and grows each sprite by SizeEndScale 7.
 				// Cap the live count and the grown size. Leave ParticlesMax at 0: Tick destroys
 				// a system once Age passes ParticlesMax / rate. LOD 0.10 emits at 30% because
 				// EmitParticles uses clamp(LOD * 3, 0.1, 1).
+#if defined(FLIPENDO_SWITCH1)
+				// HP1 AltFire stays in playeraiming until the button is released.
+				// That state owns Target plus two TargetGlow systems, and a lock
+				// draws a Pattern spell shape with ParticlesMax forced to 0.
+				// Those actors are Transient and die on release, which matches a
+				// drop that lasts for the whole hold. Cap the live count here;
+				// Target.SetTargetUnlock writes ParticlesAlive 10 again later.
+				PFX::LOD(a) = 0.08f;
+				if (!PFX::Pattern(a))
+				{
+					if (PFX::ParticlesMax(a) > 6)
+						PFX::ParticlesMax(a) = 6;
+					if (PFX::ParticlesAlive(a) <= 0 || PFX::ParticlesAlive(a) > 6)
+						PFX::ParticlesAlive(a) = 6;
+				}
+				else if (MaxLifetime(a) <= 0.0f || MaxLifetime(a) > 60.0f)
+				{
+					// SpellLearnFX.DrawSpell sets Lifetime to 99999999, and
+					// SilverSparkle01 authors Lifetime 0. Those sprites stay for the
+					// lesson. A live cap drops the oldest trail points and cuts the
+					// figure. Authored ParticlesAlive is 0, so leave it unlimited.
+				}
+				else if (PFX::ParticlesAlive(a) <= 0 || PFX::ParticlesAlive(a) > 40)
+				{
+					// Short pattern effects, such as a lock symbol, stay bounded.
+					PFX::ParticlesAlive(a) = 40;
+				}
+				if (PFX::SizeEndScale(a).Base > 1.25f)
+					PFX::SizeEndScale(a).Base = 1.25f;
+#else
 				PFX::LOD(a) = 0.10f;
 				// Pattern systems such as SpellLearnFX keep every sprite along the
 				// gesture. SilverSparkle01 authors ParticlesAlive 0 and ParticlesMax 0,
@@ -98,6 +145,10 @@ namespace KW
 				}
 				if (PFX::SizeEndScale(a).Base > 2.0f)
 					PFX::SizeEndScale(a).Base = 2.0f;
+#endif
+#if defined(FLIPENDO_SWITCH1)
+				}
+#endif
 			}
 #endif
 			PFX::bSteadyState(a) = PFX::ParticlesMax(a) == 0 && PFX::Distribution(a) != DIST_Uniform;
@@ -648,15 +699,33 @@ namespace KW
 				return 0;
 
 			int alive = PFX::ParticlesAlive(a);
+#if defined(FLIPENDO_SWITCH1)
+			const bool lessonFigure = IsLessonFigure(a);
+#else
+			const bool lessonFigure = false;
+#endif
 #if defined(FLIPENDO_SWITCH2)
 			// Keep the Flip_fly live cap even when Pattern is still unset at init.
 			// A spawned pattern system authors ParticlesAlive 0 on SilverSparkle01,
 			// so the spell-training figure is not truncated. Map pattern systems
 			// keep their authored live count.
-			if (AllFlags(a->Flags, ObjectFlags::Transient) && PFX::Pattern(a))
+			// Target.SetTargetUnlock writes ParticlesAlive again after InitExecution,
+			// so the live cap is also applied here on every emission.
+			if (!lessonFigure && AllFlags(a->Flags, ObjectFlags::Transient) && PFX::Pattern(a))
+			{
+#if defined(FLIPENDO_SWITCH1)
+				alive = 40;
+#else
 				alive = 0;
-			else if (AllFlags(a->Flags, ObjectFlags::Transient) && !PFX::Pattern(a) && (alive <= 0 || alive > 12))
+#endif
+			}
+#if defined(FLIPENDO_SWITCH1)
+			else if (!lessonFigure && AllFlags(a->Flags, ObjectFlags::Transient) && !PFX::Pattern(a) && (alive <= 0 || alive > 6))
+				alive = 6;
+#else
+			else if (!lessonFigure && AllFlags(a->Flags, ObjectFlags::Transient) && !PFX::Pattern(a) && (alive <= 0 || alive > 12))
 				alive = 12;
+#endif
 #endif
 			if (alive > 0 && (int)state.Particles.size() + n > alive)
 			{

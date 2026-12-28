@@ -2056,7 +2056,7 @@ index 0000000000000000000000000000000000000000..924e6941a0598b3e681044076f8ba2f4
 +	{
 +		offset = 3;
 +	}
-+	const char* key = "\"EnableLogging\"";
++	const char* key = "\"SwitchLog\"";
 +	size_t pos = text.find(key, offset);
 +	if (pos == std::string::npos)
 +		return false;

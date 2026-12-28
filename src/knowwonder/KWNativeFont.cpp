@@ -21,6 +21,7 @@
 #include <windows.h>
 #elif defined(__APPLE__)
 #elif defined(__SWITCH__) || defined(__SWITCH2__) || defined(FLIPENDO_SWITCH2)
+#include "flipendo_sd_root.h"
 #else
 #include <fontconfig/fontconfig.h>
 #endif
@@ -136,9 +137,9 @@ namespace KW
 			name,
 			name + ".ttf",
 			"romfs:/fonts/DejaVuSans.ttf",
-			"sdmc:/switch/flipendo2/fonts/DejaVuSans.ttf",
+			FLIPENDO_SD_ROOT "/fonts/DejaVuSans.ttf",
 			"romfs:/fonts/NotoSans-Regular.ttf",
-			"sdmc:/switch/flipendo2/fonts/NotoSans-Regular.ttf",
+			FLIPENDO_SD_ROOT "/fonts/NotoSans-Regular.ttf",
 			"fonts/DejaVuSans.ttf",
 			"DejaVuSans.ttf",
 		};

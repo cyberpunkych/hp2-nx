@@ -1,24 +1,18 @@
-# Flipendo Switch 2 — HP2 porting status
+# Flipendo original Switch — HP2 porting status
 
-**Updated:** 2026-12-26 Europe/Moscow  
-**Verdict:** Playable HP2 NRO SHA-256 `30b461f05fca1523de6eb5d673ca2b7043b855577bb6376f04c4ba7112df7f68`. Runtime files live under `sdmc:/switch/flipendo2`. If `Settings.json` is missing or `SearchList` is empty, the NRO uses `"SearchList": ["sdmc:/switch/flipendo2/games/HP2"]`. If `Settings.json` is missing, the NRO creates it with `"ShowFpsCounter": false` and `"EnableLogging": false`. The FPS counter and graph stay hidden unless that field is `true`. Log files are written only when `"EnableLogging": true`. A UTF-8 BOM on `Settings.json` is accepted, and `"ShowFpsCounter": true` is kept. A failed load of an existing `Settings.json` does not rewrite that file. HP2 detection accepts `Game.exe` / `HP2.exe` without matching a checksum. The release NRO has no NX2 Capture, shows an English copyright splash with `Press A to continue`, opens the HP2 front end on that A press, and embeds an original NRO icon.
+**Updated:** 2026-12-29 Europe/Moscow  
+**Verdict:** Playable original Switch HP2 NRO SHA-256 `5fb940448a729138807c1e4c405b4696a315b534c3360818255172e2b8b5e0aa` (33034064 bytes). Runtime files live under `sdmc:/switch/flipendo2-nx`. If `Settings.json` is missing or `SearchList` is empty, the NRO uses `"SearchList": ["sdmc:/switch/flipendo2-nx/games/HP2"]`. A leftover Switch 2 `SearchList` entry `sdmc:/switch/flipendo2/games/HP2` is rewritten to that path. Logs stay off unless `"SwitchLog": true`. The FPS counter stays hidden unless `"ShowFpsCounter": true`. The copyright splash names this original Switch port and https://github.com/cyberpunkych/hp2-nx.
 
-The published NRO keeps:
-
-- write-through save packages (`PackageStreamWriter::WriteBytes` writes the temp file during serialize)
-- authored live particles on the spell-training pattern
-- ZR-release hitch gate (`SwitchStartupClickTrace()` returns false)
-- left stick movement and right stick camera
-
-Game files are not in this repository. Users copy their own install to `sdmc:/switch/flipendo2/games/HP2/`. If `Settings.json` is missing or `SearchList` is empty, the NRO uses `"SearchList": ["sdmc:/switch/flipendo2/games/HP2"]`. If `Settings.json` is missing, the NRO creates it with `"ShowFpsCounter": false` and `"EnableLogging": false`. See `README.md`.
+Game files are not in this repository. Users copy their own install to `sdmc:/switch/flipendo2-nx/games/HP2/`.
 
 | Milestone | Status |
 | --- | --- |
-| Switch compile and NRO packaging | Done |
-| Vulkan present, pad, touch, audio | In the playable NRO |
-| Playable HP2 | Playable after supplying user-owned game files |
+| Switch 1 compile and NRO packaging | Done |
+| Playable HP2 | Playable on hardware after supplying user-owned game files |
+| Known limits | Wide views of the crowded main hall drop to about 30 FPS; the start of a cutscene can still hitch |
 
 Pins:
 
 - SurrealEngine `e679ce6f9f914eef3209b484971aa56bceb4d54b`
-- Flipendo desktop base `v1.11`
+- HP2 Switch 2 base `848fe03`
+- HP1 original Switch base `5307120`

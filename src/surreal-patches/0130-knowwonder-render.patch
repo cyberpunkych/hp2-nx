@@ -758,7 +758,7 @@ index f3fcef6d..a6e4e74e 100644
  }
  
  void RenderSubsystem::DrawEditorViewport()
-@@ -151,4 +179,198 @@ void RenderSubsystem::OnMapLoaded()
+@@ -151,4 +179,216 @@ void RenderSubsystem::OnMapLoaded()
  {
  	Device->Flush(true);
  	engine->Level->Light.OnMapLoaded();
@@ -949,6 +949,24 @@ index f3fcef6d..a6e4e74e 100644
 +		}
 +		catch (...)
 +		{
++		}
++	}
++
++	// Ambient actors reference imported sound packages. Those clips are not in the level
++	// package, so HP2 UpdateAmbience otherwise decodes and uploads them on the first frame
++	// the camera enters the radius. That first decode is a play hitch, including on maps
++	// with dozens of ambient actors.
++	if (engine->Level)
++	{
++		for (UActor* actor : engine->Level->Actors)
++		{
++			if (!actor)
++				continue;
++			USound* sound = actor->AmbientSound();
++			if (!sound)
++				continue;
++			sound->LoadNow();
++			sound->CheckSoundSamples();
 +		}
 +	}
 +

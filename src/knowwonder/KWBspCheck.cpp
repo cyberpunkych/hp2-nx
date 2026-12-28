@@ -5,6 +5,8 @@
 #include "Packages/Engine/Resources/Level/UModel.h"
 #include "Math/coords.h"
 #include <cmath>
+#include <vector>
+#include <cstring>
 
 // HP1's BSP collision (Engine.dll): line, box sweep and point checks against a model's BSP, the level's or a mover
 // brush's. A box is tested against the convex hulls of the solid leaves it reaches (UModel.LeafHulls: the hull's node
@@ -33,6 +35,10 @@ namespace KW
 		mat4 rotation = Coords::Rotation(owner->Rotation()).ToMatrix();
 		frame.LocalToWorld = mat4::translate(owner->Location()) * rotation * mat4::scale(scale) * mat4::translate(-owner->PrePivot());
 		frame.WorldToLocal = mat4::translate(owner->PrePivot()) * mat4::scale(1.0f / scale.x, 1.0f / scale.y, 1.0f / scale.z) * mat4::transpose(rotation) * mat4::translate(-owner->Location());
+#if defined(FLIPENDO_SWITCH1)
+		frame.Switch1WorldPlane = mat4::transpose(frame.WorldToLocal);
+		frame.Switch1HasWorldPlane = true;
+#endif
 		return frame;
 	}
 
@@ -41,7 +47,11 @@ namespace KW
 		if (!Transformed)
 			return p;
 		// A plane goes through the inverse transpose; for HP1's movers (rotation, translation) that is FPlane::TransformPlaneByOrtho
+#if defined(FLIPENDO_SWITCH1)
+		mat4 invT = Switch1HasWorldPlane ? Switch1WorldPlane : mat4::transpose(WorldToLocal);
+#else
 		mat4 invT = mat4::transpose(WorldToLocal);
+#endif
 		vec4 w = invT * vec4(p.x, p.y, p.z, -p.w);
 		float len = std::sqrt(w.x * w.x + w.y * w.y + w.z * w.z);
 		if (len <= 0.0f)
@@ -177,6 +187,43 @@ namespace KW
 		return true;
 	}
 
+#if defined(FLIPENDO_SWITCH1)
+	// Bevel planes of static level hulls are reused across collision queries.
+	struct Switch1BevelCache
+	{
+		const UModel* Model = nullptr;
+		int Node = -1;
+		std::vector<vec4> Planes;
+		std::vector<vec4> Bevels;
+	};
+
+	static const std::vector<vec4>& Switch1GetBevels(const LeafHull& hull, const UModel* model, int node)
+	{
+		static Switch1BevelCache entries[1024];
+		uint32_t index = ((uint32_t)node * 2654435761u) >> 22;
+		Switch1BevelCache& c = entries[index];
+		bool same = c.Model == model && c.Node == node && c.Planes.size() == (size_t)hull.Count;
+		if (same && hull.Count > 0)
+			same = std::memcmp(c.Planes.data(), hull.Planes, sizeof(vec4) * hull.Count) == 0;
+		if (!same)
+		{
+			c.Model = model;
+			c.Node = node;
+			c.Planes.assign(hull.Planes, hull.Planes + hull.Count);
+			c.Bevels.clear();
+			for (int i = 1; i < hull.Count; i++)
+				for (int j = 0; j < i; j++)
+					for (int axis = 0; axis < 3; axis++)
+					{
+						vec4 bevel;
+						if (BevelPlane(hull, i, j, axis, bevel))
+							c.Bevels.push_back(bevel);
+					}
+		}
+		return c.Bevels;
+	}
+#endif
+
 	/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 	// Line (zero extent)
 
@@ -272,6 +319,14 @@ namespace KW
 			if (distStart > distEnd && d >= -push && d < 0.0)
 				d = 0.0;
 			double denom = distStart - distEnd;
+#if defined(FLIPENDO_SWITCH1)
+			if (denom >= -0.0000099999997 && denom <= 0.0000099999997)
+			{
+				if (distStart > push && distEnd > push)
+					return false;
+				return T0 < T1;
+			}
+#endif
 			double t = d / denom;
 			if (denom < -0.0000099999997)
 			{
@@ -319,6 +374,15 @@ namespace KW
 						return;
 				}
 			}
+#if defined(FLIPENDO_SWITCH1)
+			if (!Frame->Transformed)
+			{
+				for (const vec4& bevel : Switch1GetBevels(Hull, Frame->Model, node))
+					if (!Clip(bevel, -1))
+						return;
+			}
+			else
+#endif
 			for (int i = 1; i < Hull.Count; i++)
 			{
 				for (int j = 0; j < i; j++)
@@ -532,6 +596,15 @@ namespace KW
 						return true;
 				}
 			}
+#if defined(FLIPENDO_SWITCH1)
+			if (!Frame->Transformed)
+			{
+				for (const vec4& bevel : Switch1GetBevels(Hull, Frame->Model, node))
+					if (!Test(bevel, -1))
+						return true;
+			}
+			else
+#endif
 			for (int i = 1; i < Hull.Count; i++)
 			{
 				for (int j = 0; j < i; j++)

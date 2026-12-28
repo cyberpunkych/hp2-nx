@@ -1,4 +1,7 @@
 #include "Precomp.h"
+#if defined(FLIPENDO_SWITCH1) && defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize ("O3")
+#endif
 #include "KW.h"
 #include "KWActor.h"
 #include "KWGame.h"
@@ -19,6 +22,7 @@
 #include "Collision/TopLevel/CollisionHit.h"
 #include "Engine.h"
 #include <unordered_map>
+#include <cstring>
 
 // HP1 skeletal pose evaluation and skinning, reimplemented from HP1 Engine.dll:
 //   USkeletalMesh::ApplyAnim   - bone places (quat + pos) for the current AnimSequence/AnimFrame, tween blend,
@@ -175,6 +179,23 @@ namespace KW
 	{
 		USkeletalMesh* Mesh = nullptr;
 		UAnimation* LinkedAnim = nullptr; // +4
+#if defined(FLIPENDO_SWITCH1)
+		UAnimation* Switch1BoxAnim = nullptr;
+		NameString Switch1BoxSequence;
+		int Switch1BoxIndex = -1;
+		bool Switch1WorldValid = false;
+		uint32_t Switch1WorldKey[40] = {};
+		BBox Switch1WorldBox;
+		bool Switch1SkinValid = false;
+		bool Switch1SkinSeen = false;
+		bool Switch1SkinStored = false;
+		std::vector<Place> Switch1SkinPose;
+		mat4 Switch1SkinMatrix;
+		std::vector<vec3> Switch1SkinVerts;
+		std::vector<vec3> Switch1SkinNormals;
+		bool Switch1SkinCurvy = false;
+		vec3 Switch1SkinLocation;
+#endif
 		float LastFrame = -1.0f;          // +8  AnimFrame of the last full evaluation
 		float LastTween = -1.0f;          // +12 TweenAlpha of the last full evaluation
 		NameString LastSequence;          // +16 AnimSequence of the last full evaluation
@@ -520,7 +541,7 @@ namespace KW
 	// USkeletalMesh::GetFrame: world-space vertex positions, indexed like Points.
 	// IDA Engine.dll: ?GetFrame@USkeletalMesh@@UAEXPAVFVector@@HVFCoords@@PAVAActor@@AAH@Z [HP1 0x1041DF50]
 	// IDA Engine.dll: ?GetFrame@USkeletalMesh@@UAEXPAVFVector@@HVFCoords@@PAVAActor@@@Z [HP1 0x10404470] (wrapper)
-	static bool GetFrame(UActor* actor, USkeletalMesh* mesh, Array<vec3>& outVerts)
+	static bool GetFrame(UActor* actor, USkeletalMesh* mesh, Array<vec3>& outVerts, bool alreadyApplied = false)
 	{
 		if (mesh->RefSkeleton.empty() || mesh->BoneWeightIndices.empty())
 			return false;
@@ -529,9 +550,14 @@ namespace KW
 		if (actor->bAnimByOwner() && actor->Owner())
 			animator = actor->Owner();
 
-		ApplyAnim(mesh, animator, nullptr);
+		if (!alreadyApplied)
+			ApplyAnim(mesh, animator, nullptr);
 		size_t numBones = mesh->RefSkeleton.size();
+#if defined(FLIPENDO_SWITCH1)
+		static Array<BoneCoords> bones;
+#else
 		Array<BoneCoords> bones;
+#endif
 		ComputeBones(animator, mesh, bones);
 
 		size_t numVerts = mesh->Points.size();
@@ -579,10 +605,23 @@ namespace KW
 		AnimationData* data = anim ? GetAnimationData(anim) : nullptr;
 		if (data && !actor->AnimSequence().IsNone())
 		{
-			for (size_t i = 0; i < data->AnimSeqs.size(); i++)
+			size_t first = 0;
+#if defined(FLIPENDO_SWITCH1)
+			SkelCache& lookup = GetSkelCache(actor, mesh);
+			if (lookup.Switch1BoxAnim == anim && lookup.Switch1BoxSequence == actor->AnimSequence() &&
+				lookup.Switch1BoxIndex >= 0 && (size_t)lookup.Switch1BoxIndex < data->AnimSeqs.size() &&
+				data->AnimSeqs[lookup.Switch1BoxIndex].Name == actor->AnimSequence())
+				first = (size_t)lookup.Switch1BoxIndex;
+#endif
+			for (size_t i = first; i < data->AnimSeqs.size(); i++)
 			{
 				if (data->AnimSeqs[i].Name == actor->AnimSequence())
 				{
+#if defined(FLIPENDO_SWITCH1)
+					lookup.Switch1BoxAnim = anim;
+					lookup.Switch1BoxSequence = actor->AnimSequence();
+					lookup.Switch1BoxIndex = (int)i;
+#endif
 					if (i < mesh->BoundingBoxes.size())
 					{
 						box = mesh->BoundingBoxes[i];
@@ -623,7 +662,57 @@ namespace KW
 		return GetFrame(actor, mesh, outVerts);
 	}
 
+#if defined(FLIPENDO_SWITCH1)
+	static BBox ComputeRenderBoundingBox(UActor* actor, USkeletalMesh* mesh);
+
 	BBox GetRenderBoundingBox(UActor* actor, USkeletalMesh* mesh)
+	{
+		if (actor == WeaponDraw.Actor || AuxAnims(actor).size() != 0)
+		{
+			GetSkelCache(actor, mesh).Switch1WorldValid = false;
+			return ComputeRenderBoundingBox(actor, mesh);
+		}
+		SkelCache& cache = GetSkelCache(actor, mesh);
+		uint32_t key[40] = {};
+		int n = 0;
+		auto f = [&](float v) { std::memcpy(&key[n++], &v, 4); };
+		auto u = [&](uint32_t v) { key[n++] = v; };
+		auto v3 = [&](const vec3& v) { f(v.x); f(v.y); f(v.z); };
+		v3(actor->Location());
+		const Rotator rot = actor->Rotation();
+		u((uint32_t)rot.Pitch); u((uint32_t)rot.Yaw); u((uint32_t)rot.Roll);
+		v3(actor->PrePivot());
+		f(actor->DrawScale());
+		u(Wideness(actor));
+		bool align = bAlignBottom(actor) && actor->bCollideWorld() && actor->Physics() != 0 && CollideType(actor) != 3;
+		u(align ? 1 : 0);
+		f(align ? actor->CollisionHeight() : 0.0f);
+		f(IsHP2() ? SavedPrePivotZ(actor) : 0.0f);
+		f(TweenAlpha(actor));
+		uintptr_t anim = (uintptr_t)actor->SkelAnim();
+		u((uint32_t)anim); u((uint32_t)((uint64_t)anim >> 32));
+		u((uint32_t)actor->AnimSequence().GetCompareIndex());
+		u(cache.HasPose ? 1 : 0);
+		if (cache.HasPose && !cache.Places.empty())
+		{
+			const Place& root = cache.Places[0];
+			f(root.Orientation.x); f(root.Orientation.y); f(root.Orientation.z); f(root.Orientation.w);
+			v3(root.Position);
+		}
+		if (cache.Switch1WorldValid && std::memcmp(cache.Switch1WorldKey, key, sizeof(key)) == 0)
+			return cache.Switch1WorldBox;
+		BBox result = ComputeRenderBoundingBox(actor, mesh);
+		SkelCache& saved = GetSkelCache(actor, mesh);
+		std::memcpy(saved.Switch1WorldKey, key, sizeof(key));
+		saved.Switch1WorldBox = result;
+		saved.Switch1WorldValid = true;
+		return result;
+	}
+
+	static BBox ComputeRenderBoundingBox(UActor* actor, USkeletalMesh* mesh)
+#else
+	BBox GetRenderBoundingBox(UActor* actor, USkeletalMesh* mesh)
+#endif
 	{
 		mat4 meshToWorld = GetMeshToWorld(actor, mesh);
 
@@ -749,9 +838,6 @@ namespace KW
 	{
 		static Array<vec3> verts;
 		static Array<vec3> normals;
-		if (!GetFrame(actor, mesh, verts))
-			return false;
-
 		// Faces are kept by the eye the frame is drawn from: in a level mirror's reflection the reflected camera, not
 		// ViewLocation (the real one), or the reflection shows the mesh's far side (Harry in the Mirror of Erised)
 		vec3 eye = frame->EyeLocation();
@@ -759,6 +845,71 @@ namespace KW
 		bool useExtWedges = !mesh->ExtWedges.empty();
 		auto wedgeVertex = [&](int w) -> int { return useExtWedges ? mesh->ExtWedges[w].Vertex : mesh->Wedges[w].Vertex; };
 		size_t numWedges = useExtWedges ? mesh->ExtWedges.size() : mesh->Wedges.size();
+
+#if defined(FLIPENDO_SWITCH1)
+		bool switch1Reuse = false;
+		bool switch1CanCache = !mesh->RefSkeleton.empty() && !mesh->BoneWeightIndices.empty();
+		mat4 switch1Matrix;
+		if (switch1CanCache)
+		{
+			UActor* animator = actor;
+			if (actor->bAnimByOwner() && actor->Owner())
+				animator = actor->Owner();
+			ApplyAnim(mesh, animator, nullptr);
+			switch1Matrix = GetMeshToWorld(actor, mesh);
+			SkelCache& cache = GetSkelCache(actor, mesh);
+			const SkelCache& pose = GetSkelCache(animator, mesh);
+			bool curvy = actor->bMeshCurvy();
+			vec3 loc = actor->Location();
+			bool same = false;
+			if (cache.Switch1SkinSeen && cache.Switch1SkinPose.size() == pose.Places.size() &&
+				std::memcmp(cache.Switch1SkinMatrix.matrix, switch1Matrix.matrix, sizeof(switch1Matrix.matrix)) == 0 &&
+				cache.Switch1SkinCurvy == curvy &&
+				(!curvy || (cache.Switch1SkinLocation.x == loc.x && cache.Switch1SkinLocation.y == loc.y && cache.Switch1SkinLocation.z == loc.z)))
+			{
+				same = true;
+				for (size_t k = 0; k < pose.Places.size(); k++)
+				{
+					const Place& x = cache.Switch1SkinPose[k];
+					const Place& y = pose.Places[k];
+					if (!(x.Orientation == y.Orientation) || x.Position.x != y.Position.x ||
+						x.Position.y != y.Position.y || x.Position.z != y.Position.z)
+					{
+						same = false;
+						break;
+					}
+				}
+			}
+			switch1Reuse = same && cache.Switch1SkinStored;
+			cache.Switch1SkinValid = same; // store geometry if this pose repeated
+			if (!same)
+			{
+				cache.Switch1SkinPose.assign(pose.Places.begin(), pose.Places.end());
+				cache.Switch1SkinMatrix = switch1Matrix;
+				cache.Switch1SkinCurvy = curvy;
+				cache.Switch1SkinLocation = loc;
+				cache.Switch1SkinSeen = true;
+				cache.Switch1SkinStored = false;
+			}
+			if (switch1Reuse)
+			{
+				verts.resize(cache.Switch1SkinVerts.size());
+				normals.resize(cache.Switch1SkinNormals.size());
+				if (!verts.empty())
+					std::memcpy(verts.data(), cache.Switch1SkinVerts.data(), verts.size() * sizeof(vec3));
+				if (!normals.empty())
+					std::memcpy(normals.data(), cache.Switch1SkinNormals.data(), normals.size() * sizeof(vec3));
+			}
+		}
+		if (!switch1Reuse)
+		{
+#endif
+		#if defined(FLIPENDO_SWITCH1)
+		if (!GetFrame(actor, mesh, verts, switch1CanCache))
+#else
+		if (!GetFrame(actor, mesh, verts))
+#endif
+			return false;
 
 		// Smooth normals from the skinned triangles (URender::DrawLodMesh). The original sums (P0-P1) x (P2-P0) in view
 		// space, whose axes are a reflection of world space (det -1), so in world space that is (P1-P0) x (P2-P0).
@@ -786,6 +937,20 @@ namespace KW
 		for (vec3& n : normals)
 			n *= 1.0f / std::sqrt(dot(n, n) + 0.001f);
 
+#if defined(FLIPENDO_SWITCH1)
+			if (switch1CanCache)
+			{
+				SkelCache& cache = GetSkelCache(actor, mesh);
+				if (cache.Switch1SkinValid)
+				{
+					cache.Switch1SkinVerts.assign(verts.begin(), verts.end());
+					cache.Switch1SkinNormals.assign(normals.begin(), normals.end());
+					cache.Switch1SkinStored = true;
+				}
+			}
+		}
+#endif
+
 		uint32_t polyFlags = 0;
 		switch (actor->Style())
 		{
@@ -805,12 +970,25 @@ namespace KW
 		SetupMeshLighting(lighting, actor, lightLocationActor, zoneActor);
 		static Array<vec3> vertexLights;
 		vertexLights.resize(verts.size());
+#if defined(FLIPENDO_SWITCH1)
+		// Compute lighting and fog only for vertices of submitted triangles.
+		static std::vector<uint8_t> switch1LightState;
+		static std::vector<vec4> switch1Fog;
+		switch1LightState.assign(verts.size(), 0);
+		if (lighting.NumFogLights > 0)
+			switch1Fog.resize(verts.size());
+#else
 		for (size_t i = 0; i < verts.size(); i++)
 			vertexLights[i] = lighting.Light(verts[i], normals[i]);
+#endif
 
 		bool needTranslucentPass = false;
 		float opacity = MeshOpacity(actor);
 		GouraudVertex vertices[3];
+#if defined(FLIPENDO_SWITCH1)
+		TextureInfo switch1TexInfo;
+		UTexture* switch1LastTexture = nullptr;
+#endif
 		for (const MeshFace& face : mesh->Faces)
 		{
 			if (face.MaterialIndex >= mesh->Materials.size())
@@ -835,12 +1013,37 @@ namespace KW
 			}
 
 			engine->render->UpdateTexture(tex);
+#if defined(FLIPENDO_SWITCH1)
+			TextureInfo& texinfo = switch1TexInfo;
+			if (switch1LastTexture != tex || tex->TextureModified)
+			{
+				switch1TexInfo = TextureInfo();
+				engine->render->UpdateTextureInfo(texinfo, tex);
+				switch1LastTexture = tex;
+			}
+#else
 			TextureInfo texinfo;
 			engine->render->UpdateTextureInfo(texinfo, tex);
+#endif
 
 			float width = texinfo.Texture ? (float)texinfo.Texture->UsedMipmaps.front().Width : 256.0f;
 			float height = texinfo.Texture ? (float)texinfo.Texture->UsedMipmaps.front().Height : 256.0f;
 
+#if defined(FLIPENDO_SWITCH1)
+			// Reject back faces before generating texture coordinates.
+			if (!(renderflags & PF_TwoSided))
+			{
+				int w0 = face.Indices[0], w1 = face.Indices[1], w2 = face.Indices[2];
+				if (w0 >= (int)numWedges || w1 >= (int)numWedges || w2 >= (int)numWedges)
+					continue;
+				int v0 = wedgeVertex(w0), v1 = wedgeVertex(w1), v2 = wedgeVertex(w2);
+				if (v0 >= (int)verts.size() || v1 >= (int)verts.size() || v2 >= (int)verts.size())
+					continue;
+				vec3 n = cross(verts[v1] - verts[v0], verts[v2] - verts[v0]);
+				if (dot(n, eye - verts[v0]) <= 0.0f)
+					continue;
+			}
+#endif
 			bool valid = true;
 			vec3 faceNormals[3];
 			int faceVerts[3];
@@ -866,12 +1069,14 @@ namespace KW
 			// front and back of thin props (the classroom blackboards: two coplanar quads) z-fight triangle by triangle.
 			// Same face normal as above: the original's view-space test (normal . P0) * Mirror < 0 keeps the faces whose
 			// world-space (P1-P0) x (P2-P0) points at the viewer.
+#if !defined(FLIPENDO_SWITCH1)
 			if (!(renderflags & PF_TwoSided))
 			{
 				vec3 faceNormal = cross(vertices[1].Point - vertices[0].Point, vertices[2].Point - vertices[0].Point);
 				if (dot(faceNormal, eye - vertices[0].Point) <= 0.0f)
 					continue;
 			}
+#endif
 
 			if (renderflags & PF_Environment)
 			{
@@ -886,9 +1091,35 @@ namespace KW
 
 			for (int i = 0; i < 3; i++)
 			{
+#if defined(FLIPENDO_SWITCH1)
+				int vi = faceVerts[i];
+				if (renderflags & PF_Unlit)
+					vertices[i].Light = lighting.Unlit;
+				else
+				{
+					if (!(switch1LightState[vi] & 1))
+					{
+						vertexLights[vi] = lighting.Light(verts[vi], normals[vi]);
+						switch1LightState[vi] |= 1;
+					}
+					vertices[i].Light = vertexLights[vi];
+				}
+				if (fogged && lighting.NumFogLights > 0)
+				{
+					if (!(switch1LightState[vi] & 2))
+					{
+						switch1Fog[vi] = vec4(lighting.Fog(vertices[i].Point).xyz(), 0.0f);
+						switch1LightState[vi] |= 2;
+					}
+					vertices[i].Fog = switch1Fog[vi];
+				}
+				else
+					vertices[i].Fog = vec4(0.0f);
+#else
 				vertices[i].Light = (renderflags & PF_Unlit) ? lighting.Unlit : vertexLights[faceVerts[i]];
 				// The fog colour is added (D3D's specular colour); its alpha never darkens the face.
 				vertices[i].Fog = fogged ? vec4(lighting.Fog(vertices[i].Point).xyz(), 0.0f) : vec4(0.0f);
+#endif
 			}
 
 			ApplyOpacityVertices(opacity, vertices, 3);

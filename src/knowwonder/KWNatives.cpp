@@ -85,6 +85,9 @@ namespace KW
 		wrapper->StructSize = wrapper->Properties.size() * sizeof(ExpressionValue);
 		NativeFunctions::NativeByName[{ original->Name, wrapper->NativeStruct->Name }] = handler;
 		it->second = wrapper;
+#if defined(FLIPENDO_SWITCH1)
+		++Switch1EventGeneration();
+#endif
 		return original;
 	}
 }
