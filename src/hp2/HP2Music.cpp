@@ -175,6 +175,41 @@ namespace HP2
 		std::lock_guard<std::mutex> lock(state->mutex);
 		state->source = std::move(source);
 	}
+
+	// Use one persistent worker. Detaching threads is not supported by
+	// this platform, and a failed detach terminates the process.
+	struct MusicLoader
+	{
+		struct Job
+		{
+			std::shared_ptr<DeferredMusicState> state;
+			std::filesystem::path root;
+			std::string song;
+		};
+		std::mutex mutex;
+		std::condition_variable ready;
+		std::deque<Job> jobs;
+		bool stop = false;
+		std::thread thread;
+	};
+	static MusicLoader* musicLoader = nullptr;
+
+	// A thread still alive at exit keeps the heap pages of its stack blocked, and hbmenu starts the next
+	// homebrew in the same process with the same heap. Joining it gives them back.
+	void StopMusicLoader()
+	{
+		if (!musicLoader)
+			return;
+		{
+			std::lock_guard<std::mutex> lock(musicLoader->mutex);
+			musicLoader->stop = true;
+			musicLoader->jobs.clear();
+		}
+		musicLoader->ready.notify_all();
+		musicLoader->thread.join();
+		delete musicLoader;
+		musicLoader = nullptr;
+	}
 #endif
 
 	static void NPlayMusic(UObject* Self, const std::string& Song, float FadeInTime, int& ReturnValue)
@@ -189,25 +224,9 @@ namespace HP2
 			bool startedWorker = false;
 			try
 			{
-				// Use one persistent worker. Detaching threads is not supported by
-				// this platform, and a failed detach terminates the process.
-				struct Job
+				if (!musicLoader)
 				{
-					std::shared_ptr<DeferredMusicState> state;
-					std::filesystem::path root;
-					std::string song;
-				};
-				struct Loader
-				{
-					std::mutex mutex;
-					std::condition_variable ready;
-					std::deque<Job> jobs;
-					std::thread thread;
-				};
-				static Loader* loader = nullptr;
-				if (!loader)
-				{
-					Loader* created = new Loader();
+					MusicLoader* created = new MusicLoader();
 					try
 					{
 						created->thread = std::thread([created]()
@@ -215,8 +234,10 @@ namespace HP2
 							for (;;)
 							{
 								std::unique_lock<std::mutex> lock(created->mutex);
-								created->ready.wait(lock, [created]() { return !created->jobs.empty(); });
-								Job job = std::move(created->jobs.front());
+								created->ready.wait(lock, [created]() { return created->stop || !created->jobs.empty(); });
+								if (created->stop)
+									return;
+								MusicLoader::Job job = std::move(created->jobs.front());
 								created->jobs.pop_front();
 								lock.unlock();
 								LoadMusicAsync(job.state, job.root, job.song);
@@ -228,13 +249,13 @@ namespace HP2
 						delete created;
 						throw;
 					}
-					loader = created;
+					musicLoader = created;
 				}
 				{
-					std::lock_guard<std::mutex> lock(loader->mutex);
-					loader->jobs.push_back({ state, root, Song });
+					std::lock_guard<std::mutex> lock(musicLoader->mutex);
+					musicLoader->jobs.push_back({ state, root, Song });
 				}
-				loader->ready.notify_one();
+				musicLoader->ready.notify_one();
 				startedWorker = true;
 			}
 			catch (...)

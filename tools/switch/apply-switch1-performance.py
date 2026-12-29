@@ -1528,6 +1528,55 @@ edit('Packages/Engine/Resources/Level/ULevel.cpp', '\t\t\tvec3 d = actor->Locati
 
 edit('Packages/Engine/Resources/Level/ULevel.cpp', '\t\tif (interval <= 0.0f || elapsed <= 0.0f)\n', '\t\tif (interval > 0.0f && (kind == 3 || kind == 5) && Switch1DrivesCamera(actor, engine->CameraActor))\n\t\t\tinterval = 0.0f;\n\t\tif (interval <= 0.0f || elapsed <= 0.0f)\n')
 
+# End both worker threads at exit. A thread still alive then keeps the heap pages of its stack blocked, and hbmenu
+# starts the next homebrew in the same process with the same heap.
+edit('Packages/Engine/Resources/USound.cpp', ' std::vector<Switch1PendingSound> pending; // main thread only\n', ' std::vector<Switch1PendingSound> pending; // main thread only\n bool stop = false;\n')
+
+edit('Packages/Engine/Resources/USound.cpp',
+"""      d->changed.wait(lock, [d]() { return !d->queue.empty(); });
+""",
+"""      d->changed.wait(lock, [d]() { return d->stop || !d->queue.empty(); });
+      if (d->stop)
+       return;
+""")
+
+edit('Packages/Engine/Resources/USound.cpp', 'static void Switch1FinishSoundDecode(USound* sound)\n{',
+"""void Switch1StopSoundDecode()
+{
+ if (!switch1Decoder)
+  return;
+ Switch1CancelSoundDecode();
+ {
+  std::lock_guard<std::mutex> lock(switch1Decoder->mutex);
+  switch1Decoder->stop = true;
+ }
+ switch1Decoder->changed.notify_all();
+ switch1Decoder->thread.join();
+ delete switch1Decoder;
+ switch1Decoder = nullptr;
+}
+
+static void Switch1FinishSoundDecode(USound* sound)
+{""")
+
+edit('GameApp.cpp', '#include "switch1_applet_gate.h"\n#endif\n',
+"""#include "switch1_applet_gate.h"
+#include "HP2.h"
+
+void Switch1StopSoundDecode();
+
+static void Switch1StopWorkers()
+{
+	Switch1StopSoundDecode();
+	HP2::StopMusicLoader();
+}
+#endif
+""")
+
+edit('GameApp.cpp', '\t\t\tDeinitWidgetResources();\n\t\t\treturn 1;\n', '\t\t\tDeinitWidgetResources();\n#if defined(FLIPENDO_SWITCH1)\n\t\t\tSwitch1StopWorkers();\n#endif\n\t\t\treturn 1;\n')
+
+edit('GameApp.cpp', '\tDeinitWidgetResources();\n\tSwitchStartupWatchdogStop();\n', '\tDeinitWidgetResources();\n#if defined(FLIPENDO_SWITCH1)\n\tSwitch1StopWorkers();\n#endif\n\tSwitchStartupWatchdogStop();\n')
+
 for name, text in files.items():
     p = engine / name
     if p.read_text() != text:

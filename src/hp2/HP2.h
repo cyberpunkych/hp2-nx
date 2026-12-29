@@ -31,6 +31,9 @@ namespace HP2
 	// KW::UpdateMusic hands over to. Returns the music volume (0..1).
 	void RegisterMusicNatives();
 	float UpdateMusic(AudioDevice* device, uint8_t musicVolume);
+#if defined(FLIPENDO_SWITCH1)
+	void StopMusicLoader(); // ends the music loading thread; the next PlayMusic starts it again
+#endif
 	// ALAudio's console commands: MUTESOUNDS / UNMUTESOUNDS (HPConsole sends them while a skipped cutscene fast-forwards;
 	// while muted the sound effects play at volume 0, the music goes on) and SETVOLUMES SOUND=<f> MUSIC=<f> (the options page).
 	bool AudioCommand(const Array<std::string>& args);
