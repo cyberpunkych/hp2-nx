@@ -64,7 +64,7 @@ aarch64-none-elf-strip -s "$STAGE/SurrealEngine.elf"
 
 NACP_TITLE="${SWITCH_NACP_TITLE:-Harry Potter 2}"
 NRO_NAME="${SWITCH_NRO_NAME:-Flipendo-HP2-Switch.nro}"
-nacptool --create "$NACP_TITLE" "cyberpunkych" "1.11" "$STAGE/SurrealEngine.nacp"
+nacptool --create "$NACP_TITLE" "cyberpunkych" "1.0.1" "$STAGE/SurrealEngine.nacp"
 
 cp "$ROOT/src/engine/Resources/noto/NotoSans-Regular.ttf" "$ROMFS/fonts/"
 cp "$ROOT/src/engine/Resources/noto/NotoSansArmenian-Regular.ttf" "$ROMFS/fonts/"
