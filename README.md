@@ -15,7 +15,7 @@ A GitHub release for this port contains only:
 
 | File | Purpose |
 | --- | --- |
-| `Flipendo-HP2-Switch.nro` | Playable homebrew binary. SHA-256 `b78faf8caf1a8619728e5615e26ae444e956f4a2ba9bbff0f44bcc9a81c0395a` (33070928 bytes). Romfs inside the NRO holds original SurrealEngine UI resources (`SurrealEngine.pk3` and Noto fonts) and the copyright splash, not game data. |
+| `Flipendo-HP2-Switch.nro` | Playable homebrew binary. SHA-256 `7222d0273a9cfb24c9829a995462a850e8e848df3c79b110903a321a9534f3a0` (33070928 bytes). Romfs inside the NRO holds original SurrealEngine UI resources (`SurrealEngine.pk3` and Noto fonts) and the copyright splash, not game data. |
 | `SHA256SUMS` | Checksums of the NRO and this README. |
 | `README.md` | These instructions. |
 | Release bundle `.zip` | The same three files in one archive. |
@@ -106,7 +106,7 @@ Confirm the file hash before copying:
 
 ```sh
 sha256sum Flipendo-HP2-Switch.nro
-# b78faf8caf1a8619728e5615e26ae444e956f4a2ba9bbff0f44bcc9a81c0395a
+# 7222d0273a9cfb24c9829a995462a850e8e848df3c79b110903a321a9534f3a0
 ```
 
 Controls used on this port:
