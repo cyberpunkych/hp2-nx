@@ -14,6 +14,7 @@ them, kept as patch files so a newer SurrealEngine rarely conflicts.
 | `src/surreal-patches/0003-cursor-focus.patch` | cursor recentering and raw input only while the game window has focus; window icons the right way up; macOS: `ShowFullscreen` shows the window first and only toggles when it isn't fullscreen yet, and mouse buttons go into the key state `GetKeyState` reads (HP2's `GetCurrentKeyState`; the middle button gets its own handlers) |
 | `src/surreal-patches/0004-switch2-platform.patch` | Switch 2 CMake/widgets: no X11, fontconfig, gio, or ALSA; file fonts; VI/NWindow Vulkan surface |
 | `src/surreal-patches/0005-switch2-volk.patch` | Switch 2 volk binds statically linked OunceVK instead of `dlopen("libvulkan.so.1")` |
+| `src/surreal-patches/0006-switch1-load-time.patch` | original Switch (`FLIPENDO_SWITCH1`): the Vulkan memory allocator doesn't ask the driver for its memory budget and keeps empty blocks |
 | `src/surreal-patches/0010-engine-fixes.patch` | fixes to SurrealEngine bugs that aren't specific to one game (VM, properties, ini (UTF-16 and Windows-1252 files), packages, GetLanguage, fonts, crash reports, audio device) |
 | `src/surreal-patches/0100-knowwonder-core.patch` | build (`src/flipendo.cmake`), natives registration, engine loop (input, console, saves, view), missing data messages |
 | `src/surreal-patches/0110-knowwonder-physics.patch` | KnowWonder physics, pawn movement, collision |
@@ -57,6 +58,8 @@ Paths are relative to `src/engine/SurrealEngine/` unless they start with `src/en
 | File | Hook |
 |---|---|
 | `src/engine/CMakeLists.txt` | includes `src/flipendo.cmake` (`src/knowwonder/knowwonder.cmake`, `src/hp1/hp1.cmake`) |
+| `src/engine/SurrealGPU/src/vulkandevice.cpp` (CreateAllocator) | `FLIPENDO_SWITCH1`: no `VK_EXT_memory_budget`. The Switch driver answers each query with `mallinfo()`, which walks every free heap chunk, and the allocator asks whenever it creates or releases a memory block |
+| `src/engine/SurrealGPU/include/surrealgpu/vk_mem_alloc/vk_mem_alloc.h` (VmaBlockVector::Free) | `FLIPENDO_SWITCH1`: empty memory blocks are kept for the next level instead of being released into a fragmented heap |
 | `Engine.cpp` (OpenWindow, Run) | `IsKnowWonder()`: the window title is "<game> - Flipendo <version>" (`KW::FlipendoVersion`, `src/knowwonder/KWVersion.cpp`); the log's first line is "Flipendo <version>" (any game) |
 | `Engine.cpp` (OpenWindow) | window icon `KW::GameIcons`: the game's own `System/<exe>.ico` from the player's folder (HP1 `hp.ico`, grey background made transparent), else SurrealEngine's |
 | `Package/PackageManager.cpp` | `HP1::RegisterNatives()` after SurrealEngine natives |

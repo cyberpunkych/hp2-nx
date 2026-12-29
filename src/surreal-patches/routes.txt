@@ -27,6 +27,10 @@ SurrealGPU/src/volk/volk.c
 SurrealGPU/include/surrealgpu/volk/volk.h
 SurrealGPU/include/surrealgpu/volk/volk_switch_static.h
 
+[0006-switch1-load-time.patch] flipendo: original Switch: no graphics memory budget queries, and empty graphics memory blocks are kept, so level loads don't get slower the longer the game runs
+SurrealGPU/src/vulkandevice.cpp
+SurrealGPU/include/surrealgpu/vk_mem_alloc/vk_mem_alloc.h
+
 [0001-game-detection.patch] flipendo: recognise HP1/HP2 by HP.exe or Game.exe even when the checksum is unknown, including long HP1 exe names, say why a folder isn't a game, accept the System folder or the exe itself as the game folder
 SurrealEngine/UE1GameDatabase.*
 SurrealEngine/GameFolder.*

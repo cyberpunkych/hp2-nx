@@ -1,0 +1,35 @@
+flipendo: original Switch: no graphics memory budget queries, and empty graphics memory blocks are kept, so level loads don't get slower the longer the game runs
+
+diff --git a/SurrealGPU/include/surrealgpu/vk_mem_alloc/vk_mem_alloc.h b/SurrealGPU/include/surrealgpu/vk_mem_alloc/vk_mem_alloc.h
+index 7cdfed19..a8d501e7 100644
+--- a/SurrealGPU/include/surrealgpu/vk_mem_alloc/vk_mem_alloc.h
++++ b/SurrealGPU/include/surrealgpu/vk_mem_alloc/vk_mem_alloc.h
+@@ -12645,7 +12645,12 @@ void VmaBlockVector::Free(const VmaAllocation hAllocation)
+ 
+         VMA_DEBUG_LOG("  Freed from MemoryTypeIndex=%u", m_MemoryTypeIndex);
+ 
++#if defined(FLIPENDO_SWITCH1)
++        // Small heap allocations land in a released block, so the next level needs a new one.
++        const bool canDeleteBlock = false;
++#else
+         const bool canDeleteBlock = m_Blocks.size() > m_MinBlockCount;
++#endif
+         // pBlock became empty after this deallocation.
+         if (pBlock->m_pMetadata->IsEmpty())
+         {
+diff --git a/SurrealGPU/src/vulkandevice.cpp b/SurrealGPU/src/vulkandevice.cpp
+index fae9c700..cc04f558 100644
+--- a/SurrealGPU/src/vulkandevice.cpp
++++ b/SurrealGPU/src/vulkandevice.cpp
+@@ -56,8 +56,11 @@ void VulkanDevice::CreateAllocator()
+ 		allocinfo.flags |= VMA_ALLOCATOR_CREATE_KHR_BIND_MEMORY2_BIT;
+ 	//if (SupportsExtension(VK_KHR_MAINTENANCE4_EXTENSION_NAME))
+ 	//	allocinfo.flags |= MA_ALLOCATOR_CREATE_KHR_MAINTENANCE4_BIT;
++#if !defined(FLIPENDO_SWITCH1)
++	// The Switch driver answers a budget query with mallinfo(), which walks every free heap chunk.
+ 	if (SupportsExtension(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME))
+ 		allocinfo.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT;
++#endif
+ 	if (SupportsExtension(VK_EXT_MEMORY_PRIORITY_EXTENSION_NAME))
+ 		allocinfo.flags |= VMA_ALLOCATOR_CREATE_EXT_MEMORY_PRIORITY_BIT;
+ 	if (SupportsExtension(VK_AMD_DEVICE_COHERENT_MEMORY_EXTENSION_NAME))
