@@ -1,7 +1,7 @@
 # Flipendo original Switch — HP2 porting status
 
 **Updated:** 2026-12-29 Europe/Moscow  
-**Verdict:** Playable original Switch HP2 NRO SHA-256 `7222d0273a9cfb24c9829a995462a850e8e848df3c79b110903a321a9534f3a0` (33070928 bytes). Runtime files live under `sdmc:/switch/flipendo2-nx`. If `Settings.json` is missing or `SearchList` is empty, the NRO uses `"SearchList": ["sdmc:/switch/flipendo2-nx/games/HP2"]`. A leftover Switch 2 `SearchList` entry `sdmc:/switch/flipendo2/games/HP2` is rewritten to that path. Logs stay off unless `"SwitchLog": true`. The FPS counter stays hidden unless `"ShowFpsCounter": true`. The copyright splash names this original Switch port and https://github.com/cyberpunkych/hp2-nx.
+**Verdict:** Playable original Switch HP2 NRO SHA-256 `8d269018d70fe1c82e6f5ea1cafb09025b314697297e7064cb212cd64243f79c` (33075024 bytes). Runtime files live under `sdmc:/switch/flipendo2-nx`. If `Settings.json` is missing or `SearchList` is empty, the NRO uses `"SearchList": ["sdmc:/switch/flipendo2-nx/games/HP2"]`. A leftover Switch 2 `SearchList` entry `sdmc:/switch/flipendo2/games/HP2` is rewritten to that path. Logs stay off unless `"SwitchLog": true`. The FPS counter stays hidden unless `"ShowFpsCounter": true`. The copyright splash names this original Switch port and https://github.com/cyberpunkych/hp2-nx.
 
 Game files are not in this repository. Users copy their own install to `sdmc:/switch/flipendo2-nx/games/HP2/`.
 
