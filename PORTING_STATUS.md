@@ -10,6 +10,7 @@ Game files are not in this repository. Users copy their own install to `sdmc:/sw
 | Switch 1 compile and NRO packaging | Done |
 | Playable HP2 | Playable on hardware after supplying user-owned game files |
 | Level load times | Loads no longer slow down over a session. Ninth save load in a row: 25.1 s before, 10.0 s after, measured on a build with test switches |
+| Second launch in one hbmenu session | Fixed: the sound and music threads now end at exit. Before, they kept 288 KB of the shared heap blocked, and a new game started from the same hbmenu could crash |
 | Known limits | Wide views of the crowded main hall drop to about 30 FPS; the start of a cutscene can still hitch; about 26 MB of memory per save reload and 30-40 MB per level change is not released until the game is closed; black screens in scenes without a level change have not been measured |
 
 Pins:

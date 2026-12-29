@@ -34,12 +34,14 @@ Copy the install folder from a PC copy of **Harry Potter and the Chamber of Secr
 
 ```
 HP2/
-  System/     Game.exe or HP2.exe, *.u, *.ini, *.int
+  System/     Game.exe, *.u, *.ini, *.int
   Maps/       *.unr
   Textures/   *.utx
   Sounds/     *.uax
   Music/      *.umx
 ```
+
+Only `System/Game.exe` is recognised. A copy whose exe has another name, such as `HP2.exe`, is not found.
 
 On the original Switch SD card, place that folder at:
 
